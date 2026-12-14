@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>harzva.online · Bot Studio AI 博弈实机核验台</title>
+  <meta name="description" content="harzva.online 公开实机测评：Bot Studio AI Game Arena 实机引擎真跑回放、全量 API 调用与推理日志、实时思维链与完整 bot.js 源码核验台">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Provenance Bar -->
+    <header class="provenance-bar" aria-label="实机溯源栏">
+      <div class="provenance-left">
+        <span class="brand-mark" aria-hidden="true">HZ</span>
+        <div class="brand-text">
+          <h1 class="brand-title">harzva.online · Bot Studio AI 博弈实机核验台</h1>
+          <span class="provenance-subtitle">实机引擎真跑回放 · 单局多视角渲染</span>
+        </div>
+      </div>
+
+      <div class="provenance-meta" aria-label="当前对局溯源凭证">
+        <span class="meta-item" id="meta-seed" title="确定性对局种子">Seed —</span>
+        <span class="meta-sep" aria-hidden="true">·</span>
+        <span class="meta-item" id="meta-engine">加载引擎信息…</span>
+        <span class="meta-sep" aria-hidden="true">·</span>
+        <button type="button" class="meta-hash-btn" id="btn-copy-hash" title="点击复制本局回放完整 SHA-256 校验码">
+          <span id="meta-sha">SHA-256 —</span>
+        </button>
+        <button type="button" class="why-color-btn" id="btn-why-color" aria-haspopup="dialog" aria-controls="dialog-why-color">
+          为什么画面会变色？
+        </button>
+      </div>
+    </header>
+
+    <!-- Game & Match Selector Strip -->
+    <nav class="selector-strip" aria-label="赛道与对局选择">
+      <div class="game-tabs" role="tablist" aria-label="选择赛道与审计">
+        <button type="button" role="tab" id="tab-game-tank" class="game-tab is-active" aria-selected="true" data-game="tank-battle-royale">
+          AI 坦克大乱斗
+        </button>
+        <button type="button" role="tab" id="tab-game-ddz" class="game-tab" aria-selected="false" data-game="doudizhu">
+          AI 斗地主复式赛
+        </button>
+        <button type="button" role="tab" id="tab-token-ledger" class="game-tab" aria-selected="false" data-game="token-ledger">
+          算力与供应商账单
+        </button>
+        <button type="button" role="tab" id="tab-audit-logs" class="game-tab" aria-selected="false" data-game="audit-logs">
+          公开调用与推理日志
+        </button>
+      </div>
+
+      <div class="match-picker-group" id="match-picker-group">
+        <label class="sr-only" for="match-select">选择实机对局</label>
+        <select id="match-select" class="match-select" aria-label="选择实机对局">
+          <option value="">正在加载对局目录…</option>
+        </select>
+
+        <div class="quick-actions">
+          <button type="button" class="ghost-btn" id="btn-open-source" hidden>
+            bot.js 源码 (10)
+          </button>
+          <button type="button" class="ghost-btn" id="btn-jump-standings">
+            总榜与对照
+          </button>
+        </div>
+      </div>
+    </nav>
+
+      <!-- Main Workspace: Two-Column Stage+Rail followed by Full-Width Standings -->
+    <main class="workspace-shell" id="main-content">
+      <div class="workspace" id="arena-workspace">
+      <section class="stage-column" aria-label="实时回放画布与控制">
+        <!-- Live Stage Canvas -->
+        <div class="stage-frame" id="stage-frame">
+          <canvas id="arena-canvas" width="1920" height="1080" aria-label="AI 博弈实时渲染画布"></canvas>
+          <div class="stage-loading" id="stage-loading" role="status" aria-live="polite">
+            正在加载实机回放数据…
+          </div>
+        </div>
+
+        <!-- Unified Playback Control Bar -->
+        <div class="playback-bar" role="region" aria-label="回放播放控制">
+          <div class="playback-primary-row">
+            <button type="button" id="btn-play" class="cta-btn" aria-label="播放或暂停">
+              播放
+            </button>
+
+            <div class="scrubber-wrap">
+              <label class="sr-only" for="timeline-scrubber">回放时间轴</label>
+              <input id="timeline-scrubber" type="range" min="0" max="100" value="0" step="1" aria-label="回放时间轴">
+            </div>
+
+            <output id="time-readout" class="time-readout" for="timeline-scrubber">00:00.0 / 00:00.0</output>
+          </div>
+
+          <div class="playback-secondary-row">
+            <div class="control-group" role="group" aria-label="播放倍速">
+              <span class="group-label">倍速</span>
+              <button type="button" class="seg-btn" data-speed="0.25">0.25×</button>
+              <button type="button" class="seg-btn" data-speed="0.5">0.5×</button>
+              <button type="button" class="seg-btn is-active" data-speed="1">1×</button>
+              <button type="button" class="seg-btn" data-speed="1.5">1.5×</button>
+              <button type="button" class="seg-btn" data-speed="2">2×</button>
+            </div>
+
+            <div class="control-group" role="group" aria-label="视角模式">
+              <span class="group-label">视角</span>
+              <button type="button" class="seg-btn is-active" id="btn-mode-director" data-view-mode="director">
+                导演慢放视角
+              </button>
+              <button type="button" class="seg-btn" id="btn-mode-raw" data-view-mode="raw">
+                原始实时视角
+              </button>
+            </div>
+
+            <div class="control-group" id="skin-control-group" role="group" aria-label="战场皮肤">
+              <span class="group-label">战场皮肤</span>
+              <button type="button" class="seg-btn is-active" id="btn-skin-light" data-skin="clean_light">
+                极简白黑
+              </button>
+              <button type="button" class="seg-btn" id="btn-skin-brick" data-skin="classic_battle_city">
+                经典《坦克大战》红砖
+              </button>
+            </div>
+
+            <span class="live-view-note" id="live-view-note">实机主视角</span>
+          </div>
+        </div>
+
+        <!-- Highlight Jump Pills -->
+        <div class="highlights-strip" id="highlights-strip" aria-label="高光时刻快速跳转">
+          <span class="strip-label">高光直达</span>
+          <div class="highlight-buttons" id="highlight-buttons"></div>
+        </div>
+      </section>
+
+      <!-- Right Traceable Inspector Rail -->
+      <aside class="inspector-rail" aria-label="实时思维链与源码溯源面板">
+        <div class="rail-tabs" role="tablist" aria-label="右侧面板视图">
+          <button type="button" role="tab" id="rail-tab-primary" class="rail-tab is-active" aria-selected="true" data-rail-tab="primary">
+            实时决策链
+          </button>
+          <button type="button" role="tab" id="rail-tab-secondary" class="rail-tab" aria-selected="false" data-rail-tab="secondary">
+            bot.js 源码 (10)
+          </button>
+        </div>
+
+        <div class="rail-body" id="rail-primary-panel" role="tabpanel" aria-labelledby="rail-tab-primary">
+          <p class="empty-note">正在同步当前帧遥测…</p>
+        </div>
+
+        <div class="rail-body" id="rail-secondary-panel" role="tabpanel" aria-labelledby="rail-tab-secondary" hidden>
+          <p class="empty-note">正在加载溯源记录…</p>
+        </div>
+      </aside>
+      </div>
+
+      <!-- Tournament Standings & Mirror Comparison -->
+      <section class="standings-section" id="standings-section" aria-label="赛事总榜与复式对照">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title" id="standings-title">赛事总榜</h2>
+            <p class="section-desc" id="standings-desc">所有分数均来自真实引擎结算与公开回放文件</p>
+          </div>
+          <div class="section-tabs" id="standings-tabs" hidden>
+            <button type="button" class="sub-tab is-active" data-standings-tab="mirror">同牌镜像对照</button>
+            <button type="button" class="sub-tab" data-standings-tab="leaderboard">Bradley-Terry 总榜</button>
+          </div>
+        </div>
+
+        <div class="table-scroll" id="standings-body">
+          <p class="empty-note">正在加载榜单…</p>
+        </div>
+      </section>
+
+      <!-- Real Token & Provider Ledger View (flat editorial table + horizontal bar chart, zero hollow boxes) -->
+      <section class="ledger-view" id="ledger-view" aria-label="算力 Token 消耗与供应商账单" hidden>
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">算力 Token 消耗与供应商账单（Ep.01 实测汇总）</h2>
+            <p class="section-desc" id="ledger-subtitle">全部数字直接汇总自公开对局回放与模型回执，零估算、零密钥泄露</p>
+          </div>
+        </div>
+        <div id="ledger-content">
+          <p class="empty-note">正在加载算力账单…</p>
+        </div>
+      </section>
+
+      <!-- Open Audit & Public Reasoning Logs View (harzva.online) -->
+      <section class="audit-view" id="audit-view" aria-label="公开调用与推理日志" hidden>
+        <div class="section-header">
+          <div>
+            <h2 class="section-title" id="audit-title">公开调用与推理日志（harzva.online 实机原始留痕）</h2>
+            <p class="section-desc">所有调用记录均已脱敏并零密钥校验，支持逐条展开查看原文或一键下载完整 JSONL / JSON 复现</p>
+          </div>
+          <div class="section-tabs" role="tablist" aria-label="审计日志赛道">
+            <button type="button" class="sub-tab is-active" id="audit-sub-ddz" data-audit-sub="ddz">斗地主实机调用</button>
+            <button type="button" class="sub-tab" id="audit-sub-tank" data-audit-sub="tank">坦克 Prompt 与确定性哈希</button>
+          </div>
+        </div>
+
+        <div class="download-strip" aria-label="全量日志一键下载">
+          <span class="strip-label">公开下载</span>
+          <a class="dl-link" href="./data/audit/ddz_all_calls.jsonl" download="ddz_all_calls.jsonl">ddz_all_calls.jsonl</a>
+          <a class="dl-link" href="./data/audit/tank_bots_audit.json" download="tank_bots_audit.json">tank_bots_audit.json</a>
+          <a class="dl-link" href="./data/audit/tank_prompt.json" download="tank_prompt.json">tank_prompt.json</a>
+          <a class="dl-link" href="./data/token_ledger.json" download="token_ledger.json">token_ledger.json</a>
+        </div>
+
+        <div id="audit-ddz-panel">
+          <div class="audit-filter-bar" role="region" aria-label="调用日志筛选">
+            <label class="sr-only" for="audit-filter-model">按模型筛选</label>
+            <select id="audit-filter-model" class="audit-select" aria-label="按模型筛选">
+              <option value="all">全部模型</option>
+            </select>
+            <label class="sr-only" for="audit-filter-provider">按供应商筛选</label>
+            <select id="audit-filter-provider" class="audit-select" aria-label="按供应商筛选">
+              <option value="all">全部供应商</option>
+            </select>
+            <button type="button" class="seg-btn" id="audit-toggle-native" aria-pressed="false">仅原生 reasoning_content</button>
+            <button type="button" class="seg-btn" id="audit-toggle-blunder" aria-pressed="false">仅严重失误 (≤ -15%)</button>
+            <button type="button" class="ghost-btn" id="audit-reset-filters">重置</button>
+            <span class="audit-count-note" id="audit-count-note">0 条</span>
+          </div>
+          <div class="audit-call-list" id="audit-call-list">
+            <p class="empty-note">正在加载公开调用日志…</p>
+          </div>
+          <div class="audit-more-wrap" id="audit-more-wrap" hidden>
+            <button type="button" class="ghost-btn" id="btn-audit-load-more">加载更多调用记录</button>
+          </div>
+        </div>
+
+        <div id="audit-tank-panel" hidden>
+          <p class="empty-note">正在加载坦克 Prompt 与确定性哈希…</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer" aria-label="站点公开声明">
+      <span>harzva.online 公开实机测评 · 零剪辑造假 · 全量调用与推理日志开放下载</span>
+    </footer>
+  </div>
+
+  <!-- Provenance Explanation Dialog: Why does the screen change color? -->
+  <dialog id="dialog-why-color" class="info-dialog" aria-labelledby="dialog-why-title">
+    <div class="dialog-header">
+      <h2 id="dialog-why-title">为什么画面会变色？是切换游戏或剪辑拼接吗？</h2>
+      <button type="button" class="icon-close-btn" id="btn-close-why" aria-label="关闭说明">关闭</button>
+    </div>
+    <div class="dialog-body">
+      <p class="dialog-lead">
+        <strong>不是切换游戏，也不是合成假视频。</strong>所有浅色与深色画面均来自<strong>同一份确定性引擎回放 JSON</strong> 的实时重绘，变色仅表示进入同一局的慢动作战术分析图层：
+      </p>
+      <ul class="color-legend-list">
+        <li>
+          <span class="swatch swatch-light" aria-hidden="true"></span>
+          <div>
+            <strong>浅色实景视角（主画面）</strong>
+            <p>标准实机视图，按真实时间线完整呈现 60fps 物理对抗或斗地主三家上帝视角。</p>
+          </div>
+        </li>
+        <li>
+          <span class="swatch swatch-cyan" aria-hidden="true"></span>
+          <div>
+            <strong>深青色「同局折射慢放」</strong>
+            <p>坦克大乱斗出现高难度墙壁折射击杀时，原地放慢至 0.35× 并高亮真实子弹反弹轨迹。</p>
+          </div>
+        </li>
+        <li>
+          <span class="swatch swatch-amber" aria-hidden="true"></span>
+          <div>
+            <strong>深琥珀 / 暗金色「同局通透慢放 / 读心慢放」</strong>
+            <p>暂停同一局当前帧，叠加 AI 实时威胁扫描或斗地主 DouZero 候选出牌胜率与实时思维链。</p>
+          </div>
+        </li>
+        <li>
+          <span class="swatch swatch-crimson" aria-hidden="true"></span>
+          <div>
+            <strong>绯红「1v1 墙体坍塌」</strong>
+            <p>坦克场上仅剩最后 2 台 AI 时，物理引擎自动触发地图墙体坍塌加速决胜。</p>
+          </div>
+        </li>
+      </ul>
+      <div class="dialog-tip">
+        你随时可以点击下方控制栏的<strong>「原始实时视角」</strong>，关闭全部慢放与变色图层，按 1:1 原始帧率逐帧核对同一局回放，并核验顶部 SHA-256 哈希与右侧完整 <code>bot.js</code> / 思维链原文。
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Toast feedback for copy actions -->
+  <div id="toast-live" class="toast-live" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="./app.mjs"></script>
+</body>
+</html>

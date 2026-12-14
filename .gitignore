@@ -1,0 +1,27 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.swp
+
+# Dependencies & Virtual Environments
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+
+# Local Secrets & Raw Logs
+.env
+.env.*
+*.pem
+*.key
+doudizhu/logs/
+broadcast/renders/
+
+# Large Media / Model Weights
+*.mp4
+*.mov
+*.wav
+*.mp3
+*.pt
+*.ckpt
+*.onnx

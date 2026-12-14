@@ -1,0 +1,13 @@
+{
+  "name": "botstudio-arena-doudizhu-ep01",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test test/ddz.test.mjs",
+    "tournament": "node src/runner.mjs"
+  },
+  "dependencies": {
+    "openskill": "^4.0.1"
+  }
+}
